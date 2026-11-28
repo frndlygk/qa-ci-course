@@ -18,6 +18,17 @@ function resetTasks() {
 
 resetTasks();
 
+function requireApiKey(req, res, next) {
+  const expectedKey = process.env.API_KEY;
+  const providedKey = req.headers['x-api-key'];
+
+  if (!expectedKey || !providedKey || providedKey !== expectedKey) {
+    return res.status(401).json({ error: 'Unauthorized: invalid or missing API key' });
+  }
+
+  return next();
+}
+
 app.get('/health', (req, res) => {
   res.status(200).json({
     status: 'ok',
@@ -33,6 +44,8 @@ app.post('/reset', (req, res) => {
   resetTasks();
   return res.status(204).send();
 });
+
+app.use('/tasks', requireApiKey);
 
 app.get('/tasks', (req, res) => {
   const { done } = req.query;
