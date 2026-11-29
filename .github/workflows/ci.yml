@@ -15,6 +15,7 @@ jobs:
     env:
       APP_ENV: ci 
       TEST_TIMEOUT: 10000
+      API_KEY: ${{ secrets.API_KEY }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
