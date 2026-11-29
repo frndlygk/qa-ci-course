@@ -46,7 +46,7 @@ jobs:
       - name: environment info
         shell: bash 
         run: |
-          echo "{{ $GITHUB_EVENT_NAME }}"
+          echo "event: $GITHUB_EVENT_NAME"
           echo "APP_ENV: $APP_ENV"
           echo "TEST_TIMEOUT: $TEST_TIMEOUT"
           echo "API_KEY: $API_KEY"
