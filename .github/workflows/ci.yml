@@ -1,6 +1,25 @@
 name: CI Checks
 
 on:
+  schedule:
+  - cron: '17 2 * * *'
+
+  workflow_dispatch:
+    inputs:
+      environment: 
+        description: Pick environment
+        required: true
+        default: dev
+        type: choice
+        options:
+          - dev
+          - stage
+      lint_flag:
+        description: Linter start lint_flag
+        required: true
+        default: true
+        type: boolean
+
   push:
     branches: 
       - main
@@ -12,9 +31,10 @@ jobs:
   lint-and-api-tests:
     name: Lint & API tests
     runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'dev'}}
     env:
-      APP_ENV: ci 
-      TEST_TIMEOUT: 10000
+      APP_ENV:  ${{ vars.APP_ENV || 'ci' }}
+      TEST_TIMEOUT: ${{ vars.DEFAULT_TEST_TIMEOUT || 10000}}
       API_KEY: ${{ secrets.API_KEY }}
     steps:
       - name: Checkout repository
@@ -22,11 +42,20 @@ jobs:
 
       - name: Setup Node.js 
         uses: actions/setup-node@v4
+      
+      - name: environment info
+        shell: bash 
+        run: |
+          echo "{{ $GITHUB_EVENT_NAME }}"
+          echo "APP_ENV: $APP_ENV"
+          echo "TEST_TIMEOUT: $TEST_TIMEOUT"
+          echo "API_KEY: $API_KEY"
 
       - name: Install dependencies
         run: npm ci
 
       - name: Run linter
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.lint_flag}}
         run: npm run lint
 
       - name: Run API tests
