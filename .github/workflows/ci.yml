@@ -35,7 +35,7 @@ jobs:
     env:
       APP_ENV:  ${{ vars.APP_ENV || 'ci' }}
       TEST_TIMEOUT: ${{ vars.DEFAULT_TEST_TIMEOUT || 10000}}
-      API_KEY: ${{ secrets.API_KEY }}
+      API_KEY: ${{ secrets.API_TOKEN }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
