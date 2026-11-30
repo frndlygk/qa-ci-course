@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task Tracker</title>
+  <style>
+    body { font-family: -apple-system, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; color: #222; }
+    h1 { margin-bottom: 16px; }
+    .box { border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+    .row { display: flex; gap: 8px; margin-bottom: 12px; }
+    input { flex: 1; padding: 8px 10px; font-size: 14px; }
+    button { padding: 8px 14px; cursor: pointer; font-size: 14px; }
+    .error { color: #b91c1c; margin-top: 8px; display: none; }
+    .hidden { display: none; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; }
+    li.done span { text-decoration: line-through; color: #666; }
+    .actions { display: flex; gap: 6px; }
+    .stats { font-size: 14px; color: #444; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Task Tracker</h1>
+
+  <div class="box" data-testid="auth-section">
+    <div class="row">
+      <input data-testid="api-key-input" type="password" placeholder="Введите API Key" />
+      <button data-testid="connect-btn" type="button">Подключиться</button>
+    </div>
+    <div class="error" data-testid="auth-error"></div>
+  </div>
+
+  <div class="box hidden" data-testid="app-section">
+    <div class="stats" data-testid="stats-summary"></div>
+
+    <form class="row" data-testid="add-task-form">
+      <input data-testid="new-task-input" type="text" placeholder="Новая задача" />
+      <button data-testid="add-task-btn" type="submit">Добавить</button>
+    </form>
+
+    <ul data-testid="task-list"></ul>
+  </div>
+
+  <script>
+    let currentApiKey = '';
+
+    const apiKeyInput = document.querySelector('[data-testid="api-key-input"]');
+    const connectBtn = document.querySelector('[data-testid="connect-btn"]');
+    const authError = document.querySelector('[data-testid="auth-error"]');
+    const appSection = document.querySelector('[data-testid="app-section"]');
+    const statsSummary = document.querySelector('[data-testid="stats-summary"]');
+    const addTaskForm = document.querySelector('[data-testid="add-task-form"]');
+    const newTaskInput = document.querySelector('[data-testid="new-task-input"]');
+    const taskList = document.querySelector('[data-testid="task-list"]');
+
+    async function loadData() {
+      const headers = { 'x-api-key': currentApiKey };
+      const tasksRes = await fetch('/tasks', { headers });
+
+      if (tasksRes.status === 401) {
+        appSection.classList.add('hidden');
+        authError.textContent = 'Ошибка авторизации: неверный API ключ';
+        authError.style.display = 'block';
+        return;
+      }
+
+      const tasks = await tasksRes.json();
+      const statsRes = await fetch('/tasks/stats', { headers });
+      const stats = await statsRes.json();
+
+      authError.style.display = 'none';
+      appSection.classList.remove('hidden');
+
+      statsSummary.textContent = `Всего: ${stats.total} | Выполнено: ${stats.completed} | В работе: ${stats.pending}`;
+      taskList.innerHTML = '';
+
+      tasks.forEach((task) => {
+        const li = document.createElement('li');
+        li.setAttribute('data-testid', 'task-item');
+        li.setAttribute('data-task-id', String(task.id));
+        if (task.done) li.classList.add('done');
+
+        const span = document.createElement('span');
+        span.setAttribute('data-testid', 'task-title');
+        span.textContent = task.title;
+
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+
+        const doneBtn = document.createElement('button');
+        doneBtn.setAttribute('data-testid', 'complete-btn');
+        doneBtn.textContent = task.done ? 'Выполнено' : 'Готово';
+        doneBtn.disabled = task.done;
+        doneBtn.addEventListener('click', async () => {
+          await fetch(`/tasks/${task.id}/done`, { method: 'PATCH', headers });
+          await loadData();
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.setAttribute('data-testid', 'delete-btn');
+        delBtn.textContent = 'Удалить';
+        delBtn.addEventListener('click', async () => {
+          await fetch(`/tasks/${task.id}`, { method: 'DELETE', headers });
+          await loadData();
+        });
+
+        actions.appendChild(doneBtn);
+        actions.appendChild(delBtn);
+        li.appendChild(span);
+        li.appendChild(actions);
+        taskList.appendChild(li);
+      });
+    }
+
+    connectBtn.addEventListener('click', async () => {
+      currentApiKey = apiKeyInput.value.trim();
+      await loadData();
+    });
+
+    addTaskForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const title = newTaskInput.value.trim();
+      if (!title) return;
+
+      await fetch('/tasks', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': currentApiKey
+        },
+        body: JSON.stringify({ title })
+      });
+
+      newTaskInput.value = '';
+      await loadData();
+    });
+  </script>
+</body>
+</html>
