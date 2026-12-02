@@ -1,3 +1,5 @@
+import "allure-cypress";
+
 Cypress.Commands.add('login', () => {
     cy.request('POST', '/reset');
     cy.visit('');
