@@ -1,0 +1,36 @@
+describe('Tests without authentucation', () =>{
+    beforeEach(() => {
+        cy.request('POST', '/reset');
+        cy.visit('');
+    });
+
+    it('Authenctication with incorrect API key', () => {
+        cy.get('[data-testid="api-key-input"]').type('some api key');
+        cy.get('[data-testid="connect-btn"]').click();
+        cy.get('[data-testid="auth-error"]').contains('Ошибка авторизации: неверный API ключ');
+  });
+})
+
+describe('Tests demanding authentication', () => {
+    beforeEach(() => {
+        cy.login()
+    });
+
+  it('Authenctication with correct API key', () => {
+    cy.get('[data-testid="stats-summary"]').should('be.visible');
+    cy.get('[data-testid="add-task-form"]').should('be.visible');
+  });
+
+  it('Create task updates info', () => {
+    cy.get('[data-testid="add-task-form"]').type('Новая задача 1');
+    cy.get('[data-testid="add-task-btn"]').click();
+    cy.get('[data-testid="stats-summary"]').should('contain.text', 'Всего: 3');
+    cy.contains('[data-testid="task-title"]', 'Новая задача 1').should('be.visible');
+    });
+
+  it('Completed task updates the counter', () => {
+    cy.get('[data-testid="complete-btn"]').first().click();
+    cy.get('[data-testid="stats-summary"]').should('contain.text', 'Выполнено: 1');
+    cy.get('[data-testid="stats-summary"]').should('contain.text', 'В работе: 1');
+  });
+});
