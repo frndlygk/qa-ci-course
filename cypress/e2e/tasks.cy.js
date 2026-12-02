@@ -9,11 +9,11 @@ describe('Tests without authentucation', () =>{
         cy.get('[data-testid="connect-btn"]').click();
         cy.get('[data-testid="auth-error"]').contains('Ошибка авторизации: неверный API ключ');
   });
-})
+});
 
 describe('Tests demanding authentication', () => {
     beforeEach(() => {
-        cy.login()
+        cy.login();
     });
 
   it('Authenctication with correct API key', () => {

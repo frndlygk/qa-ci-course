@@ -31,7 +31,8 @@ module.exports = [
     files: ['cypress/**/*.js'],
     languageOptions: {
         globals: {
-            cy: 'readonly'
+            cy: 'readonly',
+            Cypress: 'readonly'
         }
     }
 },

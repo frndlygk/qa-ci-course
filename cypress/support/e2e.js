@@ -5,4 +5,4 @@ Cypress.Commands.add('login', () => {
       cy.get('[data-testid="api-key-input"]').type(API_KEY);
     });
     cy.get('[data-testid="connect-btn"]').click();
-})
+});
