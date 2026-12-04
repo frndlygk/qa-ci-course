@@ -7,7 +7,7 @@ describe('Tests without authentucation', () =>{
     it('Authenctication with incorrect API key', () => {
         cy.get('[data-testid="api-key-input"]').type('some api key');
         cy.get('[data-testid="connect-btn"]').click();
-        cy.get('[data-testid="auth-error"]').contains('Ошибка авторизации: неверный API ключ');
+        cy.get('[data-testid="auth-error"]').contains('Ошибка авторизации: неверный API ключ').should('be.visible');
         cy.get('[data-testid="stats-summary"]').should('not.be.visible');
         cy.get('[data-testid="add-task-form"]').should('not.be.visible');
   });
@@ -21,6 +21,7 @@ describe('Tests demanding authentication', () => {
   it('Authenctication with correct API key', () => {
     cy.get('[data-testid="stats-summary"]').should('be.visible');
     cy.get('[data-testid="add-task-form"]').should('be.visible');
+    cy.get('[data-testid="stats-summary"]').should('contain.text', 'Всего: 2');
   });
 
   it('Create task updates info', () => {
