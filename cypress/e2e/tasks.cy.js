@@ -21,7 +21,11 @@ describe('Tests demanding authentication', () => {
   it('Authenctication with correct API key', () => {
     cy.get('[data-testid="stats-summary"]').should('be.visible');
     cy.get('[data-testid="add-task-form"]').should('be.visible');
-    cy.get('[data-testid="stats-summary"]').should('contain.text', 'Всего: 2');
+    cy.get('[data-testid="task-item"]').should('have.length', 2);
+    cy.get('[data-testid="stats-summary"]')
+      .should('contain.text', 'Всего: 2')
+      .and('contain.text', 'Выполнено: 0')
+      .and('contain.text', 'В работе: 2');
   });
 
   it('Create task updates info', () => {

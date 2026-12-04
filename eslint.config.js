@@ -4,7 +4,8 @@ const globals = require('globals');
 module.exports = [
     {
     ignores: [
-        'allure-results/', 
+        'allure-results/',
+        'allure-report/',
         'test-results/', 
         'cypress/videos/',
         'cypress/screenshots/'
