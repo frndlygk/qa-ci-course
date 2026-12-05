@@ -60,3 +60,57 @@ jobs:
 
       - name: Run API tests
         run: npm run test:api
+
+  e2e-tests:
+    permissions:
+      contents: write
+    name: E2E Tests
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'dev'}}
+    env:
+      API_KEY: ${{ secrets.API_KEY }}
+      CYPRESS_API_KEY: ${{ secrets.API_KEY }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 
+        uses: actions/setup-node@v4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run E2E tests
+        run: npm run test:e2e:ci
+      
+      - name: Compile html report
+        if: ${{ always() }}
+        run: |
+          npx allure generate ./allure-results
+
+      - name: Upload screenshots
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots output
+          path: cypress/screenshots/
+          retention-days: 7
+
+      - name: "Upload: videos, JUnit, allure-report"
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: upload info
+          path: |
+            cypress/videos/
+            test-results/
+            allure-report/
+          retention-days: 7
+
+      - name: Public allure-report
+        if: ${{ always () }}
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./allure-report
+
