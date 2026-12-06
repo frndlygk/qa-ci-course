@@ -9,6 +9,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 let tasks = [];
 let nextId = 1;
+let exportWarmupDone = false;
 
 function resetTasks() {
   tasks = [
@@ -74,6 +75,27 @@ app.get('/tasks/stats', (req, res) => {
   });
 });
 
+app.get('/tasks/export', (req, res) => {
+  if (process.env.SIMULATE_COLD_START === 'true' && !exportWarmupDone) {
+    exportWarmupDone = true;
+    return res.status(503).json({ error: 'Export worker is warming up, please retry' });
+  }
+
+  return res.status(200).json({
+    format: 'json',
+    exported: tasks.length,
+    items: tasks
+  });
+});
+
+app.get('/tasks/external-sync', (req, res) => {
+  if (process.env.EXTERNAL_SERVICE_DOWN === 'true') {
+    return res.status(502).json({ error: 'External CRM gateway timeout' });
+  }
+
+  return res.status(200).json({ synced: true });
+});
+
 app.post('/tasks', (req, res) => {
   const { title } = req.body;
 
@@ -81,14 +103,20 @@ app.post('/tasks', (req, res) => {
     return res.status(400).json({ error: 'Field "title" is required' });
   }
 
-  const newTask = {
-    id: nextId++,
-    title: title.trim(),
-    done: false
-  };
+  const delayMs = process.env.SAVE_DELAY_MS !== undefined
+    ? Number(process.env.SAVE_DELAY_MS)
+    : 500;
 
-  tasks.push(newTask);
-  return res.status(201).json(newTask);
+  setTimeout(() => {
+    const newTask = {
+      id: nextId++,
+      title: title.trim(),
+      done: false
+    };
+
+    tasks.push(newTask);
+    return res.status(201).json(newTask);
+  }, delayMs);
 });
 
 app.patch('/tasks/:id/done', (req, res) => {
