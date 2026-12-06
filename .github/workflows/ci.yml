@@ -70,6 +70,8 @@ jobs:
     env:
       API_KEY: ${{ secrets.API_KEY }}
       CYPRESS_API_KEY: ${{ secrets.API_KEY }}
+      SIMULATE_COLD_START: "true"
+      EXTERNAL_SERVICE_DOWN: "true"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -113,4 +115,3 @@ jobs:
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./allure-report
-
