@@ -10,7 +10,7 @@ module.exports = defineConfig({
         },
         reporter: 'junit',
         reporterOptions: {
-            mochaFile: 'test-results/my-test-output.xml'
+            mochaFile: 'test-results/my-test-output-[hash].xml'
         }
     },
     retries: {
