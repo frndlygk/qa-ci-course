@@ -14,8 +14,9 @@ describe('Task Tracker Stability Suite (Draft)', () => {
 
   it('creates urgent task and immediately checks count', () => {
     connect();
+    const uid = Date.now();
     cy.intercept('POST', '/tasks').as('createTask');
-    cy.get('[data-testid="new-task-input"]').type('Срочная задача');
+    cy.get('[data-testid="new-task-input"]').type(`Срочная задача ${uid}`);
     cy.get('[data-testid="add-task-btn"]').click();
     cy.wait('@createTask');
     cy.get('[data-testid="task-item"]').should('have.length', 3);
@@ -23,16 +24,17 @@ describe('Task Tracker Stability Suite (Draft)', () => {
 
   it('completes previously created urgent task', () => {
     connect();
+    const uid = Date.now();
     cy.intercept('POST', '/tasks').as('createTask');
-    cy.get('[data-testid="new-task-input"]').type('Срочная задача');
+    cy.get('[data-testid="new-task-input"]').type(`Срочная задача ${uid}`);
     cy.get('[data-testid="add-task-btn"]').click();
     cy.wait('@createTask');
     cy.get('[data-testid="task-item"]').should('have.length', 3);
 
-    cy.contains('[data-testid="task-item"]', 'Срочная задача').within(() => {
+    cy.contains('[data-testid="task-item"]', `Срочная задача ${uid}`).within(() => {
       cy.get('[data-testid="complete-btn"]').click();
     });
-    cy.contains('[data-testid="task-item"]', 'Срочная задача').should('have.class', 'done');
+    cy.contains('[data-testid="task-item"]', `Срочная задача ${uid}`).should('have.class', 'done');
   });
 
   it('exports tasks to JSON via UI', () => {
