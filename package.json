@@ -8,8 +8,10 @@
     "lint": "eslint",
     "test": "jest --verbose",
     "test:api": "jest --verbose",
-    "test:e2e": "cypress run",
+    "test:e2e": "cypress run --config 'excludeSpecPattern=cypress/e2e/quarantine/'",
     "test:e2e:ci": "start-server-and-test start http://localhost:3000/health test:e2e",
+    "test:e2e:quarantine": "cypress run --spec 'cypress/e2e/quarantine/'",
+    "test:e2e:quarantine:ci": "start-server-and-test start http://localhost:3000/health test:e2e:quarantine",
     "check": "npm run lint && npm run test:api"
   },
   "dependencies": {

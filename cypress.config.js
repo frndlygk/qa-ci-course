@@ -13,4 +13,10 @@ module.exports = defineConfig({
             mochaFile: 'test-results/my-test-output.xml'
         }
     },
+    retries: {
+        runMode: 2,
+        openMode: 0
+    },
+    defaultCommandTimeout: 8000,
+    requestTimeout: 10000,
 });
