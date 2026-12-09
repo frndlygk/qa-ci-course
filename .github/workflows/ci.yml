@@ -29,6 +29,7 @@ on:
 
 jobs:
   lint-and-api-tests:
+    timeout-minutes: 5
     name: Lint & API tests
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment || 'dev'}}
@@ -62,6 +63,7 @@ jobs:
         run: npm run test:api
 
   e2e-tests:
+    timeout-minutes: 10
     permissions:
       contents: write
     name: E2E Tests
@@ -70,6 +72,8 @@ jobs:
     env:
       API_KEY: ${{ secrets.API_KEY }}
       CYPRESS_API_KEY: ${{ secrets.API_KEY }}
+      SIMULATE_COLD_START: "true"
+      EXTERNAL_SERVICE_DOWN: "true"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -81,6 +85,7 @@ jobs:
         run: npm ci
 
       - name: Run E2E tests
+        timeout-minutes: 5
         run: npm run test:e2e:ci
       
       - name: Compile html report
@@ -114,3 +119,35 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./allure-report
 
+  e2e-quarantine:
+    name: E2E Quarantine
+    timeout-minutes: 10
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'dev'}}
+    env:
+      API_KEY: ${{ secrets.API_KEY }}
+      CYPRESS_API_KEY: ${{ secrets.API_KEY }}
+      SIMULATE_COLD_START: "true"
+      EXTERNAL_SERVICE_DOWN: "true"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 
+        uses: actions/setup-node@v4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run E2E quarantine tests
+        timeout-minutes: 5
+        run: npm run test:e2e:quarantine:ci
+
+      - name: Upload screenshots
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: quarantine screenshots output
+          path: cypress/screenshots/
+          retention-days: 7

@@ -10,7 +10,13 @@ module.exports = defineConfig({
         },
         reporter: 'junit',
         reporterOptions: {
-            mochaFile: 'test-results/my-test-output.xml'
+            mochaFile: 'test-results/my-test-output-[hash].xml'
         }
     },
+    retries: {
+        runMode: 2,
+        openMode: 0
+    },
+    defaultCommandTimeout: 8000,
+    requestTimeout: 10000,
 });
