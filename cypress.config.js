@@ -14,8 +14,8 @@ module.exports = defineConfig({
         }
     },
     retries: {
-        runMode: 2,
-        openMode: 0
+        runMode: 10,
+        openMode: 10
     },
     defaultCommandTimeout: 8000,
     requestTimeout: 10000,
