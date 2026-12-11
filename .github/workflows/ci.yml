@@ -96,6 +96,7 @@ jobs:
     timeout-minutes: 10
     name: E2E (${{ matrix.spec }})
     needs: api-tests
+    if: ${{ !cancelled() && needs.api-tests.result == 'success' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
