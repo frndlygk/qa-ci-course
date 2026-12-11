@@ -81,7 +81,7 @@ jobs:
       APP_ENV:  ${{ vars.APP_ENV || 'ci' }}
       TEST_TIMEOUT: ${{ vars.DEFAULT_TEST_TIMEOUT || 10000}}
       API_KEY: ${{ secrets.API_KEY }}
-      TEST_TYPE: ${{ (github.event_name == 'pull_request' && smoke) || inputs.test_type || 'regression'}}
+      TEST_TYPE: ${{ (github.event_name == 'pull_request' && 'smoke') || inputs.test_type || 'regression'}}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -130,7 +130,7 @@ jobs:
         with:
           node-version: 22
           cache: 'npm'
-          
+
       - name: Cache cypress
         uses: actions/cache@v4
         with:
