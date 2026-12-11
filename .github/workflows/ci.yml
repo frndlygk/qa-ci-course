@@ -14,9 +14,17 @@ on:
         options:
           - dev
           - stage
-      lint_flag:
-        description: Linter start lint_flag
+      test_suite:
+        description: Pick API test suite
         required: true
+        default: smoke
+        type: choice
+        options:
+          - smoke
+          - regression
+      run_lint:
+        description: Run ESLint
+        required: false
         default: true
         type: boolean
 
@@ -28,21 +36,48 @@ on:
       - main
 
 jobs:
-  lint-and-api-tests:
+  lint:
     timeout-minutes: 5
-    name: Lint & API tests
+    name: Lint
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_lint }}
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment || 'dev'}}
-    env:
-      APP_ENV:  ${{ vars.APP_ENV || 'ci' }}
-      TEST_TIMEOUT: ${{ vars.DEFAULT_TEST_TIMEOUT || 10000}}
-      API_KEY: ${{ secrets.API_KEY }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Node.js 
         uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+      
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run linter
+        run: npm run lint
+
+  api-tests:
+    timeout-minutes: 5
+    name: API Tests
+    if: ${{ !failure() && !cancelled() }}
+    needs: lint
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'dev'}}
+    env:
+      APP_ENV:  ${{ vars.APP_ENV || 'ci' }}
+      TEST_TIMEOUT: ${{ vars.DEFAULT_TEST_TIMEOUT || 10000}}
+      API_KEY: ${{ secrets.API_KEY }}
+      TEST_TYPE: ${{ (github.event_name == 'pull_request' && 'smoke') || inputs.test_suite || 'regression'}}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
       
       - name: environment info
         shell: bash 
@@ -50,24 +85,22 @@ jobs:
           echo "event: $GITHUB_EVENT_NAME"
           echo "APP_ENV: $APP_ENV"
           echo "TEST_TIMEOUT: $TEST_TIMEOUT"
-          echo "API_KEY: $API_KEY"
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Run linter
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.lint_flag}}
-        run: npm run lint
-
       - name: Run API tests
-        run: npm run test:api
-
-  e2e-tests:
+        run: npm run $TEST_TYPE:test:api
+  
+  e2e-matrix:
     timeout-minutes: 10
-    permissions:
-      contents: write
-    name: E2E Tests
+    name: E2E (${{ matrix.spec }})
+    needs: api-tests
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        spec: [tasks, flaky]
     environment: ${{ inputs.environment || 'dev'}}
     env:
       API_KEY: ${{ secrets.API_KEY }}
@@ -80,38 +113,99 @@ jobs:
 
       - name: Setup Node.js 
         uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Cache cypress
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/Cypress
+          key: cypress-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
       - name: Install dependencies
         run: npm ci
 
       - name: Run E2E tests
         timeout-minutes: 5
-        run: npm run test:e2e:ci
-      
-      - name: Compile html report
+        run: npm run ${{ matrix.spec }}:test:e2e:ci
+
+      - name: Upload allure results
         if: ${{ always() }}
-        run: |
-          npx allure generate ./allure-results
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure-results-${{ matrix.spec }}
+          path: allure-results/
+          retention-days: 7
 
       - name: Upload screenshots
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
         with:
-          name: screenshots output
+          name: screenshots-output-${{ matrix.spec }}
           path: cypress/screenshots/
+          if-no-files-found: ignore
           retention-days: 7
 
-      - name: "Upload: videos, JUnit, allure-report"
+      - name: Upload videos and JUnit XML from shard
         if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
-          name: upload info
+          name: cypress-videos-junit-${{ matrix.spec }}
           path: |
             cypress/videos/
             test-results/
-            allure-report/
+          if-no-files-found: ignore
           retention-days: 7
 
+  e2e-tests:
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    name: E2E Tests
+    needs: [api-tests, e2e-matrix]
+    if: ${{ always() && needs.api-tests.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Cache cypress
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/Cypress
+          key: cypress-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download allure-results
+        if: ${{ always() }}
+        uses: actions/download-artifact@v8
+        with:
+          pattern: allure-results-*
+          merge-multiple: true
+          path: ./allure-results
+
+      - name: Compile html report
+        if: ${{ always() }}
+        run: |
+          npx allure generate ./allure-results
+
+      - name: Upload unified Allure report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: unified-allure-report
+          path: allure-report/
+          retention-days: 7
+        
       - name: Public allure-report
         if: ${{ always () }}
         uses: peaceiris/actions-gh-pages@v4
@@ -119,9 +213,15 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./allure-report
 
+      - name: Quality gate
+        if: ${{ always() && needs.e2e-matrix.result != 'success' }}
+        run: exit 1
+
   e2e-quarantine:
     name: E2E Quarantine
     timeout-minutes: 10
+    needs: api-tests
+    if: ${{ always() && needs.api-tests.result == 'success' }}
     continue-on-error: true
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment || 'dev'}}
@@ -136,6 +236,15 @@ jobs:
 
       - name: Setup Node.js 
         uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Cache Cypress binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/Cypress
+          key: cypress-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
       - name: Install dependencies
         run: npm ci

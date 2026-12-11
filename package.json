@@ -6,10 +6,16 @@
   "scripts": {
     "start": "node server.js",
     "lint": "eslint",
-    "test": "jest --verbose",
+    "test": "jest --verbose ",
     "test:api": "jest --verbose",
     "test:e2e": "cypress run --config 'excludeSpecPattern=cypress/e2e/quarantine/'",
     "test:e2e:ci": "start-server-and-test start http://localhost:3000/health test:e2e",
+    "smoke:test:api": "jest --verbose -t '@smoke'",
+    "regression:test:api": "jest --verbose -t '@regression'",
+    "tasks:test:e2e": "cypress run --spec 'cypress/e2e/tasks.cy.js'",
+    "tasks:test:e2e:ci": "start-server-and-test start http://localhost:3000/health tasks:test:e2e",
+    "flaky:test:e2e": "cypress run --spec 'cypress/e2e/flaky_demo.cy.js'",
+    "flaky:test:e2e:ci": "start-server-and-test start http://localhost:3000/health flaky:test:e2e",
     "test:e2e:quarantine": "cypress run --spec 'cypress/e2e/quarantine/'",
     "test:e2e:quarantine:ci": "start-server-and-test start http://localhost:3000/health test:e2e:quarantine",
     "check": "npm run lint && npm run test:api"

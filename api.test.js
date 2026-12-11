@@ -19,14 +19,14 @@ describe('Task Tracker API', () => {
     }
   });
 
-  test('GET /health returns status ok', async () => {
+  test('GET /health returns status ok @smoke|@regression', async () => {
     const res = await request(target).get('/health');
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toEqual({ status: 'ok', env: expect.any(String)});
   });
 
-  test('GET /tasks returns initial list of tasks', async () => {
+  test('GET /tasks returns initial list of tasks @smoke|@regression', async () => {
     const res = await request(target).get('/tasks').set('x-api-key', xApiKey);
 
     expect(res.statusCode).toBe(200);
@@ -34,7 +34,7 @@ describe('Task Tracker API', () => {
     expect(res.body).toHaveLength(2);
   });
 
-  test('POST /tasks creates a new task', async () => {
+  test('POST /tasks creates a new task @smoke|@regression', async () => {
     const res = await request(target)
       .post('/tasks')
       .send({ title: 'Настроить CI' }).set('x-api-key', xApiKey);
@@ -47,7 +47,7 @@ describe('Task Tracker API', () => {
     });
   });
 
-  test('POST /tasks does not create task with empty title', async()=> {
+  test('POST /tasks does not create task with empty title @regression', async()=> {
     const res = await request(target)
       .post('/tasks')
       .send({title: '    '}).set('x-api-key', xApiKey);
@@ -56,7 +56,7 @@ describe('Task Tracker API', () => {
     expect(res.body).toEqual({"error": expect.any(String)});
   });
 
-  test('PATCH /tasks/1/done changes existing task', async() => {
+  test('PATCH /tasks/1/done changes existing task @smoke|@regression', async() => {
     const res = await request(target)
     .patch('/tasks/1/done').set('x-api-key', xApiKey);
 
@@ -67,14 +67,14 @@ describe('Task Tracker API', () => {
     });
   });
 
-  test('PATCH /tasks/999/done fails to change a non existing task', async() => {
+  test('PATCH /tasks/999/done fails to change a non existing task @regression', async() => {
     const res = await request(target)
      .patch('/tasks/999/done').set('x-api-key', xApiKey);
 
      expect(res.statusCode).toBe(404);
   });
 
-  test('DELETE /tasks/1 deletes existing task', async() => {
+  test('DELETE /tasks/1 deletes existing task @smoke|@regression', async() => {
     const res = await request(target)
      .delete('/tasks/1').set('x-api-key', xApiKey);
 
@@ -87,21 +87,21 @@ describe('Task Tracker API', () => {
     expect(recheck.body).toHaveLength(1);
   });
 
-  test('DELETE /tasks/999 does not delete a non existing task', async() => {
+  test('DELETE /tasks/999 does not delete a non existing task @regression', async() => {
     const res = await request(target)
      .delete('/tasks/999').set('x-api-key', xApiKey);
 
      expect(res.statusCode).toBe(404);
   });
 
-  test('GET /tasks/stats check stats before completing stats', async() => {
+  test('GET /tasks/stats check stats before completing stats @regression', async() => {
     const res = await request(target).get('/tasks/stats').set('x-api-key', xApiKey);
     expect(res.statusCode).toBe(200);
     const expectedRes = {total: 2, completed: 0, pending: 2};
     expect(res.body).toMatchObject(expectedRes);
   });
 
-  test('GET /tasks/stats check stats after completing stats', async() => {
+  test('GET /tasks/stats check stats after completing stats @regression', async() => {
     const res = await request(target).patch('/tasks/1/done').set('x-api-key', xApiKey);
     expect(res.statusCode).toBe(200);
     expect(res.body).toMatchObject({ 
@@ -114,7 +114,7 @@ describe('Task Tracker API', () => {
     expect(chekStats.body).toMatchObject(expectedRes);
   });
 
-  test('GET /tasks?done=true sends complted tasks', async() => {
+  test('GET /tasks?done=true sends complted tasks @regression', async() => {
     const doneTask = await request(target).patch('/tasks/1/done').set('x-api-key', xApiKey);
     expect(doneTask.statusCode).toBe(200);
     const res = await request(target).get('/tasks?done=true').set('x-api-key', xApiKey);
@@ -122,7 +122,7 @@ describe('Task Tracker API', () => {
     expect(res.body).toMatchObject([ { id: 1, title: 'Изучить Git flow', done: true}]);
   });
 
-  test('GET /tasks?done=false sends not completed tasks', async() => {
+  test('GET /tasks?done=false sends not completed tasks @regression', async() => {
     const doneTask = await request(target).patch('/tasks/1/done').set('x-api-key', xApiKey);
     expect(doneTask.statusCode).toBe(200);
     const res = await request(target).get('/tasks?done=false').set('x-api-key', xApiKey);
@@ -130,19 +130,19 @@ describe('Task Tracker API', () => {
     expect(res.body).toMatchObject([{ id: 2, title: 'Написать первый API тест', done: false}]);
   });
 
-  test('GET /tasks?done=else sends error', async() => {
+  test('GET /tasks?done=else sends error @regression', async() => {
     const res = await request(target).get('/tasks?done=else').set('x-api-key', xApiKey);
     expect(res.statusCode).toBe(400);
     expect(res.body).toEqual({"error": expect.any(String)});
   });
 
-  test('GET /tasks without x-api-key sends error', async() => {
+  test('GET /tasks without x-api-key sends error @smoke|@regression', async() => {
     const res = await request(target).get('/tasks');
     expect(res.statusCode).toBe(401);
     expect(res.body).toMatchObject({"error": expect.any(String)});
   });
 
-  test('GET /tasks with incorrect x-api-key sends error', async() => {
+  test('GET /tasks with incorrect x-api-key sends error @regression', async() => {
     const res = await request(target).get('/tasks').set('x-api-key', 'api-key');
     expect(res.statusCode).toBe(401);
     expect(res.body).toMatchObject({"error": expect.any(String)});
