@@ -115,7 +115,7 @@ app.post('/tasks', (req, res) => {
     };
 
     tasks.push(newTask);
-    return res.status(201).json(newTask);
+    return res.status(200).json(newTask);
   }, delayMs);
 });
 
