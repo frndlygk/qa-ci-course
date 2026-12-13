@@ -68,8 +68,7 @@
 
       if (tasksRes.status === 401) {
         appSection.classList.add('hidden');
-        authError.textContent = 'Ошибка авторизации: неверный API ключ';
-        authError.style.display = 'block';
+        renderAuthError('Ошибка авторизации: неверный API ключ');
         return;
       }
 
