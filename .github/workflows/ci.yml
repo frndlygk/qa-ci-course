@@ -99,7 +99,7 @@ jobs:
     if: ${{ !cancelled() && needs.api-tests.result == 'success' }}
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         spec: [tasks, flaky]
     environment: ${{ inputs.environment || 'dev'}}
