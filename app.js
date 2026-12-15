@@ -7,15 +7,24 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
+const ALLOWED_PRIORITIES = ['low', 'normal', 'high'];
+
 let tasks = [];
 let nextId = 1;
 let exportWarmupDone = false;
+
+function isPriorityFeatureEnabled() {
+  return process.env.FEATURE_PRIORITY_TASKS === 'true';
+}
 
 function resetTasks() {
   tasks = [
     { id: 1, title: 'Изучить Git flow', done: false },
     { id: 2, title: 'Написать первый API тест', done: false }
   ];
+  if (isPriorityFeatureEnabled()) {
+    tasks = tasks.map((task) => ({ ...task, priority: 'normal' }));
+  }
   nextId = 3;
 }
 
@@ -35,7 +44,11 @@ function requireApiKey(req, res, next) {
 app.get('/health', (req, res) => {
   res.status(200).json({
     status: 'ok',
-    env: process.env.APP_ENV || 'local'
+    env: process.env.APP_ENV || 'local',
+    version: process.env.APP_VERSION || '1.0.0',
+    features: {
+      priorityTasks: isPriorityFeatureEnabled()
+    }
   });
 });
 
@@ -51,19 +64,25 @@ app.post('/reset', (req, res) => {
 app.use('/tasks', requireApiKey);
 
 app.get('/tasks', (req, res) => {
-  const { done } = req.query;
+  const { done, priority } = req.query;
+  let result = tasks;
 
-  if (done === undefined) {
-    return res.status(200).json(tasks);
+  if (done !== undefined) {
+    if (done !== 'true' && done !== 'false') {
+      return res.status(400).json({ error: 'Query param "done" must be "true" or "false"' });
+    }
+    const isDone = done === 'true';
+    result = result.filter((t) => t.done === isDone);
   }
 
-  if (done !== 'true' && done !== 'false') {
-    return res.status(400).json({ error: 'Query param "done" must be "true" or "false"' });
+  if (isPriorityFeatureEnabled() && priority !== undefined) {
+    if (!ALLOWED_PRIORITIES.includes(priority)) {
+      return res.status(400).json({ error: 'Query param "priority" must be "low", "normal", or "high"' });
+    }
+    result = result.filter((t) => t.priority === priority);
   }
 
-  const isDone = done === 'true';
-  const filtered = tasks.filter((t) => t.done === isDone);
-  return res.status(200).json(filtered);
+  return res.status(200).json(result);
 });
 
 app.get('/tasks/stats', (req, res) => {
@@ -97,10 +116,20 @@ app.get('/tasks/external-sync', (req, res) => {
 });
 
 app.post('/tasks', (req, res) => {
-  const { title } = req.body;
+  const { title, priority } = req.body;
 
   if (!title || typeof title !== 'string' || title.trim() === '') {
     return res.status(400).json({ error: 'Field "title" is required' });
+  }
+
+  const priorityEnabled = isPriorityFeatureEnabled();
+  let resolvedPriority;
+
+  if (priorityEnabled) {
+    resolvedPriority = priority === undefined ? 'normal' : priority;
+    if (!ALLOWED_PRIORITIES.includes(resolvedPriority)) {
+      return res.status(400).json({ error: 'Field "priority" must be "low", "normal", or "high"' });
+    }
   }
 
   const delayMs = process.env.SAVE_DELAY_MS !== undefined
@@ -113,6 +142,10 @@ app.post('/tasks', (req, res) => {
       title: title.trim(),
       done: false
     };
+
+    if (priorityEnabled) {
+      newTask.priority = resolvedPriority;
+    }
 
     tasks.push(newTask);
     return res.status(201).json(newTask);
