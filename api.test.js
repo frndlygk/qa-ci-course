@@ -23,7 +23,12 @@ describe('Task Tracker API', () => {
     const res = await request(target).get('/health');
 
     expect(res.statusCode).toBe(200);
-    expect(res.body).toEqual({ status: 'ok', env: expect.any(String)});
+    expect(res.body).toMatchObject({
+      status: 'ok',
+      env: expect.any(String),
+      version: expect.any(String),
+      features: { priorityTasks: expect.any(Boolean) }
+    });
   });
 
   test('GET /tasks returns initial list of tasks @smoke|@regression', async () => {
