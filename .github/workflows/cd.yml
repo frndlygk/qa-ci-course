@@ -1,0 +1,177 @@
+name: CD checks
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: Type release_version
+        required: true
+        default: '1.1.0'
+        type: string
+      canary_traffic_percent:
+        description: Choose canary traffic canary_traffic_percent
+        required: true
+        default: 10
+        type: choice
+        options:
+          - 5
+          - 10
+          - 25
+    
+jobs:
+  feature-flag-tests:
+    timeout-minutes: 10
+    name: Feature flag tests (${{ matrix.spec }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        spec: [false, true]
+    env:
+      FEATURE_PRIORITY_TASKS: ${{ matrix.spec }}
+      BASE_URL: 'http://localhost:3000'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run feature flag tests
+        timeout-minutes: 5
+        run: npm run test:post-deploy
+
+  stage-deploy-post-deploy-smoke:
+    timeout-minutes: 5
+    needs: feature-flag-tests
+    environment: stage
+    env: 
+      EXPECTED_ENV: stage
+      EXPECTED_VERSION: ${{ inputs.release_version }}
+      BASE_URL: 'http://localhost:3000'
+    name: 'Stage: Deploy & Post-Deploy Smoke'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Release version info
+        shell: bash
+        run: |
+          echo "Release version: $EXPECTED_VERSION"
+      
+      - name: Run post-deploy tests
+        run: EXPECTED_ENV=$EXPECTED_ENV EXPECTED_VERSION=$EXPECTED_VERSION BASE_URL=$BASE_URL npm run test:post-deploy:ci
+
+  canary-deploy-smoke:
+    name: 'Canary: Deploy & Smoke'
+    timeout-minutes: 5
+    needs: stage-deploy-post-deploy-smoke
+    if: ${{ always() && needs.stage-deploy-post-deploy-smoke.result == 'success' }}
+    environment: canary
+    env: 
+      CANARY_TRAFFIC_PERCENT: ${{ inputs.canary_traffic_percent }}
+      EXPECTED_ENV: canary
+      EXPECTED_VERSION: ${{ inputs.release_version }}
+      BASE_URL: 'http://localhost:3000'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Traffic percent info
+        shell: bash
+        run: |
+          echo "Canary traffic percent: $CANARY_TRAFFIC_PERCENT"
+      
+      - name: Run tests on canary
+        run: npm run test:post-deploy:ci
+
+  auto-rollback-canary:
+    name: Auto-Rollback Canary
+    needs: canary-deploy-smoke
+    if: ${{ always() && needs.canary-deploy-smoke.result == 'failure' }}
+    runs-on: ubuntu-latest
+    env: 
+      CANARY_TRAFFIC_PERCENT: ${{ inputs.canary_traffic_percent }}
+      EXPECTED_ENV: canary
+      EXPECTED_VERSION: ${{ inputs.release_version }}
+      BASE_URL: 'http://localhost:3000'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Traffic log
+        shell: bash
+        run: |
+          echo "Джоба Canary завершились ошибкой. 
+          Откат трафика: Canary $CANARY_TRAFFIC_PERCENT% → 0%, 
+          стабильная версия $(( 100 - $CANARY_TRAFFIC_PERCENT ))% → 100%." >> $GITHUB_STEP_SUMMARY
+
+  promote-to-production:
+    name: Promote to Production
+    needs: auto-rollback-canary
+    if: ${{ always() && needs.canary-deploy-smoke == 'success' }}
+    environment: prod
+    runs-on: ubuntu-latest
+    env: 
+      CANARY_TRAFFIC_PERCENT: ${{ inputs.canary_traffic_percent }}
+      EXPECTED_ENV: prod
+      EXPECTED_VERSION: ${{ inputs.release_version }}
+      BASE_URL: 'http://localhost:3000'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run prod-safe
+        run: npm run test:post-deploy:ci
+
+      - name: Traffic log
+        shell: bash
+        run: |
+          echo "Успешный релиз
+          Версия релиза: $EXPECTED_VERSION,
+          Окружение: $EXPECTED_ENV, 
+          Результат test:post-deploy:ci — успешно" >> $GITHUB_STEP_SUMMARY

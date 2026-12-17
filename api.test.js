@@ -152,4 +152,70 @@ describe('Task Tracker API', () => {
     expect(res.statusCode).toBe(401);
     expect(res.body).toMatchObject({"error": expect.any(String)});
   });
+
+  test('GET /health', async() => {
+    const res = await request(target).get('/health').set('x-api-key', xApiKey);
+    expect(res.statusCode).toBe(200);
+    expect(res.body.features.priorityTasks).toBe(process.env.FEATURE_PRIORITY_TASKS === 'true');
+  });
+
+  test('POST /tasks with enabled FEATURE_PRIORITY_TASKS', async() => {
+    const res = await request(target).post('/tasks').send({
+      title: 'Сделать задание 1',
+      done: false,
+      priority: 'high'
+    }).set('x-api-key', xApiKey);
+    expect(res.statusCode).toBe(201);
+    expect(res.body).toMatchObject({title: 'Сделать задание 1', done: false, priority: 'high' });
+  });
+
+  test('GET /tasks?priority=high with enabled FEATURE_PRIORITY_TASKS filters tasks by high priority', async()=> {
+    const createHigh = await request(target).post('/tasks').send({
+      title: 'Сделать задание 1',
+      done: false,
+      priority: 'high'
+    }).set('x-api-key', xApiKey);
+    expect(createHigh.statusCode).toBe(201);
+    const createLow = await request(target).post('/tasks').send({
+      title: 'Сделать задание 2',
+      done: false,
+      priority: 'low'
+    }).set('x-api-key', xApiKey);
+    expect(createLow.statusCode).toBe(201);
+    const res = await request(target).get('/tasks?priority=high').set('x-api-key', xApiKey);
+    expect(res.statusCode).toBe(200);
+    const ids = res.body.map((item) => item.id);
+    expect(res.body).toMatchObject([{title: 'Сделать задание 1', priority: 'high'}]);
+    expect(ids.includes(createLow.body.id)).toBe(false);
+  });
+
+  test('POST /tasks with enabled FEATURE_PRIORITY_TASKS using invalid priority', async() => {
+    const res =  await request(target).post('/tasks').send({
+        title: 'Сделать задание 1',
+        done: false,
+        priority: 'extreme'
+    }).set('x-api-key', xApiKey);
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toMatchObject({error: expect.any(String)});
+  });
+
+  test('POST /tasks with disabled FEATURE_PRIORITY_TASKS using valid priority', async() => {
+    const res = await request(target).post('/tasks').send({
+        title: 'Сделать задание 1',
+        done: false,
+        priority: 'high'
+      }).set('x-api-key', xApiKey);
+    expect(res.statusCode).toBe(201);
+    expect(res.body.priority).toBe(undefined);
+  });
+
+  test('POST /tasks with disabled FEATURE_PRIORITY_TASKS using invalid priority', async() => {
+    const res = await request(target).post('/tasks').send({
+        title: 'Сделать задание 1',
+        done: false,
+        priority: 'extreme'
+      }).set('x-api-key', xApiKey);
+    expect(res.statusCode).toBe(201);
+    expect(res.body.priority).toBe(undefined);
+  });
 });
