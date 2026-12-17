@@ -17,6 +17,11 @@ on:
           - 5
           - 10
           - 25
+      enable_priority_flag:
+        description: Toggle priority flag
+        required: true
+        default: false
+        type: boolean
     
 jobs:
   feature-flag-tests:
@@ -28,8 +33,13 @@ jobs:
       matrix:
         spec: [false, true]
     env:
-      FEATURE_PRIORITY_TASKS: ${{ matrix.spec }}
+      EXPECTED_ENV: canary
+      EXPECTED_VERSION: ${{ inputs.release_version }}
       BASE_URL: 'http://localhost:3000'
+      APP_ENV: canary
+      APP_VERSION: ${{ inputs.release_version }}
+      API_KEY: ${{ secrets.API_KEY }}
+      FEATURE_PRIORITY_TASKS: ${{ matrix.spec }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -45,7 +55,7 @@ jobs:
 
       - name: Run feature flag tests
         timeout-minutes: 5
-        run: npm run test:post-deploy
+        run: npm run regression:test:api
 
   stage-deploy-post-deploy-smoke:
     timeout-minutes: 5
@@ -55,6 +65,10 @@ jobs:
       EXPECTED_ENV: stage
       EXPECTED_VERSION: ${{ inputs.release_version }}
       BASE_URL: 'http://localhost:3000'
+      APP_ENV: stage
+      APP_VERSION: ${{ inputs.release_version }}
+      API_KEY: ${{ secrets.API_KEY }}
+      FEATURE_PRIORITY_TASKS: ${{ inputs.enable_priority_flag }}
     name: 'Stage: Deploy & Post-Deploy Smoke'
     runs-on: ubuntu-latest
     steps:
@@ -76,7 +90,7 @@ jobs:
           echo "Release version: $EXPECTED_VERSION"
       
       - name: Run post-deploy tests
-        run: EXPECTED_ENV=$EXPECTED_ENV EXPECTED_VERSION=$EXPECTED_VERSION BASE_URL=$BASE_URL npm run test:post-deploy:ci
+        run: npm run test:post-deploy:ci
 
   canary-deploy-smoke:
     name: 'Canary: Deploy & Smoke'
@@ -85,10 +99,14 @@ jobs:
     if: ${{ always() && needs.stage-deploy-post-deploy-smoke.result == 'success' }}
     environment: canary
     env: 
-      CANARY_TRAFFIC_PERCENT: ${{ inputs.canary_traffic_percent }}
       EXPECTED_ENV: canary
       EXPECTED_VERSION: ${{ inputs.release_version }}
       BASE_URL: 'http://localhost:3000'
+      APP_ENV: canary
+      APP_VERSION: ${{ inputs.release_version }}
+      API_KEY: ${{ secrets.API_KEY }}
+      FEATURE_PRIORITY_TASKS: ${{ inputs.enable_priority_flag }}
+      CANARY_TRAFFIC_PERCENT: ${{ inputs.canary_traffic_percent }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -117,10 +135,14 @@ jobs:
     if: ${{ always() && needs.canary-deploy-smoke.result == 'failure' }}
     runs-on: ubuntu-latest
     env: 
-      CANARY_TRAFFIC_PERCENT: ${{ inputs.canary_traffic_percent }}
       EXPECTED_ENV: canary
       EXPECTED_VERSION: ${{ inputs.release_version }}
       BASE_URL: 'http://localhost:3000'
+      APP_ENV: canary
+      APP_VERSION: ${{ inputs.release_version }}
+      API_KEY: ${{ secrets.API_KEY }}
+      FEATURE_PRIORITY_TASKS: ${{ inputs.enable_priority_flag }}
+      CANARY_TRAFFIC_PERCENT: ${{ inputs.canary_traffic_percent }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -143,15 +165,18 @@ jobs:
 
   promote-to-production:
     name: Promote to Production
-    needs: auto-rollback-canary
+    needs: canary-deploy-smoke
     if: ${{ always() && needs.canary-deploy-smoke == 'success' }}
     environment: prod
     runs-on: ubuntu-latest
     env: 
-      CANARY_TRAFFIC_PERCENT: ${{ inputs.canary_traffic_percent }}
       EXPECTED_ENV: prod
       EXPECTED_VERSION: ${{ inputs.release_version }}
       BASE_URL: 'http://localhost:3000'
+      APP_ENV: prod
+      APP_VERSION: ${{ inputs.release_version }}
+      API_KEY: ${{ secrets.API_KEY }}
+      FEATURE_PRIORITY_TASKS: ${{ inputs.enable_priority_flag }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

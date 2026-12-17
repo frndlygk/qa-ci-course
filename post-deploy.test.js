@@ -42,7 +42,7 @@ describe('Post deploy tests', () => {
         expect(read.body.some(item => item.id === createdId && item.title === title)).toBe(true);
     }
     finally {
-        if (createdId !== null) {
+        if (createdId != null) {
         const clear = await request(target).delete(`/tasks/${createdId}`).set('x-api-key', xApiKey);
         expect(clear.statusCode).toBe(204);
     }}

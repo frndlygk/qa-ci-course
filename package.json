@@ -13,7 +13,7 @@
     "test:e2e": "cypress run --config 'excludeSpecPattern=cypress/e2e/quarantine/'",
     "test:e2e:ci": "start-server-and-test start http://localhost:3000/health test:e2e",
     "smoke:test:api": "jest --verbose api.test.js -t '@smoke'",
-    "regression:test:api": "jest --verbose api.test.js -t '@regression'",
+    "regression:test:api": "jest --verbose api.test.js",
     "tasks:test:e2e": "cypress run --spec 'cypress/e2e/tasks.cy.js'",
     "tasks:test:e2e:ci": "start-server-and-test start http://localhost:3000/health tasks:test:e2e",
     "flaky:test:e2e": "cypress run --spec 'cypress/e2e/flaky_demo.cy.js'",
