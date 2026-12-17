@@ -5,7 +5,7 @@ const BASE_URL = process.env.BASE_URL;
 const TEST_TIMEOUT = Number(process.env.TEST_TIMEOUT) || 5000;
 const target = BASE_URL || app;
 
-const FEATURE_PRIORITY_TASKS = process.env.FEATURE_PRIORITY_TASKS
+const FEATURE_PRIORITY_TASKS = process.env.FEATURE_PRIORITY_TASKS;
 
 const xApiKey = process.env.API_KEY || '';
 jest.setTimeout(TEST_TIMEOUT);
@@ -68,7 +68,7 @@ if (FEATURE_PRIORITY_TASKS === 'true'){
       expect(res.statusCode).toBe(400);
       expect(res.body).toMatchObject({error: expect.any(String)});
     });
-})}
+});}
 
 else {
   test('POST /tasks with disabled FEATURE_PRIORITY_TASKS using valid priority', async() => {
