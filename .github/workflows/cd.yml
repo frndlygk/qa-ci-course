@@ -33,9 +33,9 @@ jobs:
       matrix:
         spec: [false, true]
     env:
-      EXPECTED_ENV: canary
+      EXPECTED_ENV: dev
       EXPECTED_VERSION: ${{ inputs.release_version }}
-      APP_ENV: canary
+      APP_ENV: dev
       APP_VERSION: ${{ inputs.release_version }}
       API_KEY: ${{ secrets.API_KEY }}
       FEATURE_PRIORITY_TASKS: ${{ matrix.spec }}
