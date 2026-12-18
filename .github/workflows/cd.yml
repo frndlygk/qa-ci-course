@@ -35,7 +35,6 @@ jobs:
     env:
       EXPECTED_ENV: canary
       EXPECTED_VERSION: ${{ inputs.release_version }}
-      BASE_URL: 'http://localhost:3000'
       APP_ENV: canary
       APP_VERSION: ${{ inputs.release_version }}
       API_KEY: ${{ secrets.API_KEY }}
@@ -166,7 +165,7 @@ jobs:
   promote-to-production:
     name: Promote to Production
     needs: canary-deploy-smoke
-    if: ${{ always() && needs.canary-deploy-smoke == 'success' }}
+    if: ${{ always() && needs.canary-deploy-smoke.result == 'success' }}
     environment: prod
     runs-on: ubuntu-latest
     env: 
