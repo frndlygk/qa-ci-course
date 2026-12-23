@@ -295,8 +295,8 @@ jobs:
 
       - name: Check availability
         uses: fjogeleit/http-request-action@v1
+        id: health
         with:
-          id: health
           url: http://localhost:4000
           method: GET
           timeout: 3000
@@ -304,7 +304,7 @@ jobs:
       
       - name: Run post-deploy.test.js
         run: |
-          test "${{ steps.health.output.status }}" == "200" || exit 1
+          test "${{ steps.health.outputs.status }}" == "200" || exit 1
           API_KEY=$API_KEY BASE_URL=http://localhost:4000 \
           FEATURE_PRIORITY_TASKS=true APP_ENV=docker \
           APP_VERSION=1.0-docker-$(git rev-parse --short HEAD) EXPECTED_ENV=docker \
