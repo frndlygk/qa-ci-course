@@ -1,0 +1,7 @@
+node_modules/
+.git
+allure-*/
+test-results/
+cypress/
+*.test.js
+*.config.js
