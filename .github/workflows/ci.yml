@@ -308,7 +308,7 @@ jobs:
           API_KEY=$API_KEY BASE_URL=http://localhost:4000 \
           FEATURE_PRIORITY_TASKS=true APP_ENV=docker \
           APP_VERSION=1.0-docker-$(git rev-parse --short HEAD) EXPECTED_ENV=docker \
-          EXPECTED_VERSION=1.0-docker npm run test:post-deploy
+          EXPECTED_VERSION=1.0-docker-$(git rev-parse --short HEAD) npm run test:post-deploy
 
       - name: Job failure
         if: failure()
