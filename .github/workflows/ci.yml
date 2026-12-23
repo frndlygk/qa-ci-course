@@ -297,7 +297,7 @@ jobs:
         uses: fjogeleit/http-request-action@v1
         id: health
         with:
-          url: http://localhost:4000
+          url: http://localhost:4000/health
           method: GET
           timeout: 3000
           retry: 3
@@ -305,7 +305,7 @@ jobs:
       - name: Run post-deploy.test.js
         run: |
           test "${{ steps.health.outputs.status }}" == "200" || exit 1
-          API_KEY=$API_KEY BASE_URL=http://localhost:4000/health \
+          API_KEY=$API_KEY BASE_URL=http://localhost:4000 \
           FEATURE_PRIORITY_TASKS=true APP_ENV=docker \
           APP_VERSION=1.0-docker-$(git rev-parse --short HEAD) EXPECTED_ENV=docker \
           EXPECTED_VERSION=1.0-docker-$(git rev-parse --short HEAD) npm run test:post-deploy
