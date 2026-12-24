@@ -261,3 +261,59 @@ jobs:
           name: quarantine screenshots output
           path: cypress/screenshots/
           retention-days: 7
+  docker-smoke:
+    name: Docker Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: api-tests
+    if: ${{ always() && needs.api-tests.result == 'success' }}
+    environment: ${{ inputs.environment || 'dev' }}
+    env:
+      API_KEY: ${{ secrets.API_KEY }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Compile docker image
+        run: docker build -f Dockerfile -t task-tracker:1.0 .
+      
+      - name: Compile docker container
+        run: |
+          docker run -d --name task-tracker \
+          -p 4000:3000 -e PORT=3000 -e APP_ENV=docker \
+          -e APP_VERSION=1.0-docker-$(git rev-parse --short HEAD) -e API_KEY=$API_KEY \
+          -e FEATURE_PRIORITY_TASKS=true task-tracker:1.0
+
+      - name: Check availability
+        uses: fjogeleit/http-request-action@v1
+        id: health
+        with:
+          url: http://localhost:4000/health
+          method: GET
+          timeout: 3000
+          retry: 3
+      
+      - name: Run post-deploy.test.js
+        run: |
+          test "${{ steps.health.outputs.status }}" == "200" || exit 1
+          API_KEY=$API_KEY BASE_URL=http://localhost:4000 \
+          FEATURE_PRIORITY_TASKS=true APP_ENV=docker \
+          APP_VERSION=1.0-docker-$(git rev-parse --short HEAD) EXPECTED_ENV=docker \
+          EXPECTED_VERSION=1.0-docker-$(git rev-parse --short HEAD) npm run test:post-deploy
+
+      - name: Job failure
+        if: failure()
+        run: docker logs task-tracker
+
+      - name: Delete container
+        if: always()
+        run: docker rm -f task-tracker
