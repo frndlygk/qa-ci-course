@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment: 
+      POSTGRES_USER: qa_user
+      POSTGRES_PASSWORD: qa_password
+      POSTGRES_DB: task_tracker
+    ports:
+      - 5432:5432
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -U qa_user -d task_tracker
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    image: app:1.1.0
+    ports: 
+      - 4000:3000
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 3000
+      APP_ENV: compose
+      APP_VERSION: 1.1.0-compose
+      API_KEY: compose-secret
+      FEATURE_PRIORITY_TASKS: "true"
+      DATABASE_URL: postgres://qa_user:qa_password@db:5432/task_tracker
+
+volumes:
+  pg_data:
