@@ -317,3 +317,43 @@ jobs:
       - name: Delete container
         if: always()
         run: docker rm -f task-tracker
+
+  postgres-integration-tests:
+    name: Postgres Integration Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [api-tests]
+    env:
+      API_KEY: ${{ secrets.API_KEY }}
+      FEATURE_PRIORITY_TASKS: "true"
+      BASE_URL: http://localhost:3000
+      DATABASE_URL: postgres://qa_user:qa_password@localhost:5432/task_tracker
+    services:
+      db:
+        image: postgres:16-alpine
+        env: 
+          POSTGRES_USER: qa_user
+          POSTGRES_PASSWORD: qa_password
+          POSTGRES_DB: task_tracker
+        ports:
+          - 5432:5432
+        options: >-
+          -- health-cmd: pg_isready -U qa_user -d task_tracker
+          -- health-interval: 10s
+          -- health-timeout: 5s
+          -- health-retries: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run integration tests
+        run: npm run test:db:ci
