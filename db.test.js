@@ -59,5 +59,5 @@ describe('DB tests', () => {
       expect(res.statusCode).toBe(204);
       const query = await client.query('SELECT * FROM tasks');
       expect(query.rows.find(({id}) => id === 1)).toBe(undefined);
-    })
+    });
 });
